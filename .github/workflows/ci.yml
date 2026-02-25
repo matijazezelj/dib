@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    name: Validate Configuration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check .env.example exists
+        run: test -f .env.example
+
+      - name: Create .env from example
+        run: cp .env.example .env
+
+      - name: Validate compose files
+        run: |
+          for dir in postgres mariadb redis clickhouse ferretdb \
+                     cloudbeaver pgadmin phpmyadmin redisinsight mongo-express \
+                     prometheus exporters grafana; do
+            echo "Validating $dir/compose.yaml..."
+            docker compose --env-file .env -f "$dir/compose.yaml" config --quiet
+          done
+
+      - name: Check scripts are executable
+        run: |
+          for script in scripts/*.sh; do
+            if [ ! -x "$script" ]; then
+              echo "ERROR: $script is not executable"
+              exit 1
+            fi
+          done
+          echo "All scripts are executable"
+
+      - name: Shellcheck scripts
+        uses: ludeeus/action-shellcheck@2.0.0
+        with:
+          scandir: ./scripts
+          severity: warning
+
+  smoke-test:
+    name: Smoke Test
+    runs-on: ubuntu-latest
+    needs: validate
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create .env
+        run: cp .env.example .env
+
+      - name: Create network
+        run: make network
+
+      - name: Start PostgreSQL
+        run: make install-postgres
+
+      - name: Wait for PostgreSQL
+        run: |
+          for i in $(seq 1 30); do
+            docker exec dib-postgres pg_isready -U postgres && break
+            sleep 2
+          done
+
+      - name: Start MariaDB
+        run: make install-mariadb
+
+      - name: Wait for MariaDB
+        run: |
+          for i in $(seq 1 30); do
+            docker exec dib-mariadb healthcheck.sh --connect 2>/dev/null && break
+            sleep 2
+          done
+
+      - name: Start Redis
+        run: make install-redis
+
+      - name: Verify databases respond
+        run: |
+          docker exec dib-postgres psql -U postgres -c "SELECT 1;"
+          docker exec dib-mariadb mariadb -u root -proot -e "SELECT 1;"
+          docker exec dib-redis redis-cli -a redis --no-auth-warning PING
+
+      - name: Run health check
+        run: ./scripts/health-check.sh || true
+
+      - name: Check status
+        run: make status
+
+      - name: Cleanup
+        if: always()
+        run: |
+          make stop 2>/dev/null || true
+          docker network rm dib-network 2>/dev/null || true

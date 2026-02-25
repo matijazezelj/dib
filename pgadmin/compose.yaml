@@ -1,0 +1,35 @@
+services:
+  dib-pgadmin:
+    image: dpage/pgadmin4:8
+    container_name: dib-pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@local.dev}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-admin}
+      PGADMIN_CONFIG_SERVER_MODE: "True"
+      TZ: ${TZ:-UTC}
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    volumes:
+      - dib-pgadmin-data:/var/lib/pgadmin
+      - ./servers.json:/pgadmin4/servers.json:ro
+    networks:
+      - dib-network
+    depends_on:
+      dib-postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:80/misc/ping || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  dib-pgadmin-data:
+
+networks:
+  dib-network:
+    external: true

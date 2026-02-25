@@ -1,0 +1,45 @@
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://dib-prometheus:9090
+    isDefault: true
+    editable: false
+
+  - name: PostgreSQL
+    type: postgres
+    access: proxy
+    url: dib-postgres:5432
+    database: app
+    user: postgres
+    secureJsonData:
+      password: postgres
+    jsonData:
+      sslmode: disable
+      postgresVersion: 1700
+    editable: false
+
+  - name: MariaDB
+    type: mysql
+    access: proxy
+    url: dib-mariadb:3306
+    database: app
+    user: root
+    secureJsonData:
+      password: root
+    editable: false
+
+  - name: ClickHouse
+    type: grafana-clickhouse-datasource
+    access: proxy
+    jsonData:
+      host: dib-clickhouse
+      port: 9000
+      protocol: native
+      username: default
+      defaultDatabase: app
+    secureJsonData:
+      password: clickhouse
+    editable: false

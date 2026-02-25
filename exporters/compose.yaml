@@ -1,0 +1,102 @@
+services:
+  dib-postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.16.0
+    container_name: dib-postgres-exporter
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_NAME: "postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@dib-postgres:5432/${POSTGRES_DB:-app}?sslmode=disable"
+      TZ: ${TZ:-UTC}
+    networks:
+      - dib-network
+    depends_on:
+      dib-postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:9187/metrics || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  dib-mysqld-exporter:
+    image: prom/mysqld-exporter:v0.16.0
+    container_name: dib-mysqld-exporter
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_NAME: "root:${MYSQL_ROOT_PASSWORD:-root}@(dib-mariadb:3306)/"
+      TZ: ${TZ:-UTC}
+    networks:
+      - dib-network
+    depends_on:
+      dib-mariadb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:9104/metrics || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  dib-redis-exporter:
+    image: oliver006/redis_exporter:v1.66.0
+    container_name: dib-redis-exporter
+    restart: unless-stopped
+    environment:
+      REDIS_ADDR: "redis://dib-redis:6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis}
+      TZ: ${TZ:-UTC}
+    networks:
+      - dib-network
+    depends_on:
+      dib-redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:9121/metrics || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  dib-clickhouse-exporter:
+    image: f1yegor/clickhouse-exporter:latest
+    container_name: dib-clickhouse-exporter
+    restart: unless-stopped
+    command:
+      - "-scrape_uri=http://dib-clickhouse:8123/"
+    environment:
+      TZ: ${TZ:-UTC}
+    networks:
+      - dib-network
+    depends_on:
+      dib-clickhouse:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:9116/metrics || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+networks:
+  dib-network:
+    external: true

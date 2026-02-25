@@ -1,0 +1,76 @@
+# ==========================================================
+# PostgreSQL Primary-Replica Replication Example
+# ==========================================================
+# Usage:
+#   cp examples/replication/postgres/compose.yaml postgres/compose.yaml
+#   make install-postgres
+# ==========================================================
+
+services:
+  dib-postgres:
+    image: postgres:${POSTGRES_VERSION:-17}
+    container_name: dib-postgres
+    hostname: dib-postgres
+    restart: unless-stopped
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-app}
+    volumes:
+      - dib-postgres-data:/var/lib/postgresql/data
+      - ../../../postgres/init:/docker-entrypoint-initdb.d:ro
+      - ./primary-init.sh:/docker-entrypoint-initdb.d/99-replication.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - dib-network
+
+  dib-postgres-replica:
+    image: postgres:${POSTGRES_VERSION:-17}
+    container_name: dib-postgres-replica
+    hostname: dib-postgres-replica
+    restart: unless-stopped
+    ports:
+      - "${POSTGRES_REPLICA_PORT:-5433}:5432"
+    environment:
+      PGUSER: ${POSTGRES_USER:-postgres}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - dib-postgres-replica-data:/var/lib/postgresql/data
+    depends_on:
+      dib-postgres:
+        condition: service_healthy
+    command: |
+      bash -c "
+        # Wait for primary
+        until pg_isready -h dib-postgres -U ${POSTGRES_USER:-postgres}; do sleep 1; done
+
+        # Take base backup from primary if data dir is empty
+        if [ ! -f /var/lib/postgresql/data/PG_VERSION ]; then
+          pg_basebackup -h dib-postgres -U replicator -D /var/lib/postgresql/data -Fp -Xs -R -P
+        fi
+
+        exec postgres
+      "
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - dib-network
+
+volumes:
+  dib-postgres-data:
+    name: dib-postgres-data
+  dib-postgres-replica-data:
+    name: dib-postgres-replica-data
+
+networks:
+  dib-network:
+    external: true

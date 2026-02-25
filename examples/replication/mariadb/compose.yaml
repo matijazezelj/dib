@@ -1,0 +1,65 @@
+# ==========================================================
+# MariaDB Primary-Replica Replication Example
+# ==========================================================
+# Usage:
+#   cp examples/replication/mariadb/compose.yaml mariadb/compose.yaml
+#   make install-mariadb
+# ==========================================================
+
+services:
+  dib-mariadb:
+    image: mariadb:${MYSQL_VERSION:-11}
+    container_name: dib-mariadb
+    hostname: dib-mariadb
+    restart: unless-stopped
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-app}
+      MYSQL_USER: ${MYSQL_USER:-app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-app}
+    volumes:
+      - dib-mariadb-data:/var/lib/mysql
+      - ./primary.cnf:/etc/mysql/conf.d/primary.cnf:ro
+      - ./primary-init.sql:/docker-entrypoint-initdb.d/99-replication.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - dib-network
+
+  dib-mariadb-replica:
+    image: mariadb:${MYSQL_VERSION:-11}
+    container_name: dib-mariadb-replica
+    hostname: dib-mariadb-replica
+    restart: unless-stopped
+    ports:
+      - "${MYSQL_REPLICA_PORT:-3307}:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+    volumes:
+      - dib-mariadb-replica-data:/var/lib/mysql
+      - ./replica.cnf:/etc/mysql/conf.d/replica.cnf:ro
+    depends_on:
+      dib-mariadb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - dib-network
+
+volumes:
+  dib-mariadb-data:
+    name: dib-mariadb-data
+  dib-mariadb-replica-data:
+    name: dib-mariadb-replica-data
+
+networks:
+  dib-network:
+    external: true

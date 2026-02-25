@@ -1,0 +1,40 @@
+services:
+  dib-clickhouse:
+    image: clickhouse/clickhouse-server:24
+    container_name: dib-clickhouse
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-clickhouse}
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB:-app}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+      TZ: ${TZ:-UTC}
+    ports:
+      - "127.0.0.1:${CLICKHOUSE_HTTP_PORT:-8123}:8123"
+      - "127.0.0.1:${CLICKHOUSE_NATIVE_PORT:-9000}:9000"
+    volumes:
+      - dib-clickhouse-data:/var/lib/clickhouse
+      - dib-clickhouse-logs:/var/log/clickhouse-server
+    networks:
+      - dib-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8123/ping || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - SYS_NICE
+      - NET_BIND_SERVICE
+
+volumes:
+  dib-clickhouse-data:
+  dib-clickhouse-logs:
+
+networks:
+  dib-network:
+    external: true

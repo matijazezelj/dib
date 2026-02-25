@@ -1,0 +1,32 @@
+services:
+  dib-redis:
+    image: redis:7-alpine
+    container_name: dib-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-redis}
+    environment:
+      TZ: ${TZ:-UTC}
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - dib-redis-data:/data
+    networks:
+      - dib-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-redis}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  dib-redis-data:
+
+networks:
+  dib-network:
+    external: true

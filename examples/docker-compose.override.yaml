@@ -1,0 +1,36 @@
+# ==========================================================
+# DIB - Docker Compose Override Example
+# ==========================================================
+# Copy this file to the component directory to override defaults.
+# For example, to apply to PostgreSQL:
+#   cp examples/docker-compose.override.yaml postgres/docker-compose.override.yaml
+#   Then edit the copy to suit your needs.
+#
+# Docker Compose automatically merges docker-compose.override.yaml
+# with compose.yaml when both exist in the same directory.
+# ==========================================================
+
+services:
+  # Example: Override PostgreSQL with custom settings
+  dib-postgres:
+    # Use a specific version
+    # image: postgres:16-alpine
+
+    # Add resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+        reservations:
+          cpus: "0.5"
+          memory: 512M
+
+    # Mount custom configuration
+    # volumes:
+    #   - ./custom-postgresql.conf:/etc/postgresql/postgresql.conf:ro
+    # command: postgres -c config_file=/etc/postgresql/postgresql.conf
+
+    # Add extra environment variables
+    # environment:
+    #   POSTGRES_INITDB_ARGS: "--data-checksums"
