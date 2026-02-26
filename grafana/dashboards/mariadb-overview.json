@@ -142,7 +142,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "(1 - (mysql_global_status_innodb_buffer_pool_reads / mysql_global_status_innodb_buffer_pool_read_requests)) * 100",
+          "expr": "clamp_min(clamp_max((1 - (mysql_global_status_innodb_buffer_pool_reads / (mysql_global_status_innodb_buffer_pool_read_requests > 0 or mysql_global_status_innodb_buffer_pool_reads))) * 100, 100), 0)",
           "legendFormat": "hit ratio"
         }
       ],
@@ -168,19 +168,19 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "rate(mysql_global_status_innodb_row_ops_total{operation=\"read\"}[5m])",
+          "expr": "rate(mysql_global_status_handlers_total{handler=\"read_rnd_next\"}[5m]) + rate(mysql_global_status_handlers_total{handler=\"read_next\"}[5m]) + rate(mysql_global_status_handlers_total{handler=\"read_key\"}[5m]) + rate(mysql_global_status_handlers_total{handler=\"read_first\"}[5m])",
           "legendFormat": "reads/s"
         },
         {
-          "expr": "rate(mysql_global_status_innodb_row_ops_total{operation=\"inserted\"}[5m])",
+          "expr": "rate(mysql_global_status_handlers_total{handler=\"write\"}[5m])",
           "legendFormat": "inserts/s"
         },
         {
-          "expr": "rate(mysql_global_status_innodb_row_ops_total{operation=\"updated\"}[5m])",
+          "expr": "rate(mysql_global_status_handlers_total{handler=\"update\"}[5m])",
           "legendFormat": "updates/s"
         },
         {
-          "expr": "rate(mysql_global_status_innodb_row_ops_total{operation=\"deleted\"}[5m])",
+          "expr": "rate(mysql_global_status_handlers_total{handler=\"delete\"}[5m])",
           "legendFormat": "deletes/s"
         }
       ],

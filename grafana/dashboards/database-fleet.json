@@ -28,7 +28,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "pg_stat_activity_count{datname=\"app\"}",
+          "expr": "sum(pg_stat_activity_count{datname=\"app\"})",
           "legendFormat": "connections"
         }
       ],
@@ -137,7 +137,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "clickhouse_queries_active",
+          "expr": "clickhouse_query",
           "legendFormat": "active"
         }
       ]
@@ -166,7 +166,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "pg_stat_activity_count{datname=\"app\"}",
+          "expr": "sum(pg_stat_activity_count{datname=\"app\"})",
           "legendFormat": "PostgreSQL"
         },
         {
@@ -198,7 +198,7 @@
           "legendFormat": "Redis cmds/s"
         },
         {
-          "expr": "rate(clickhouse_query_count[5m])",
+          "expr": "rate(clickhouse_query_total[5m])",
           "legendFormat": "ClickHouse queries/s"
         }
       ],

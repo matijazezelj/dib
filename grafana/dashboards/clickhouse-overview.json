@@ -16,7 +16,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "clickhouse_queries_active",
+          "expr": "clickhouse_query",
           "legendFormat": "queries"
         }
       ],
@@ -85,12 +85,12 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "rate(clickhouse_query_count[5m])",
+          "expr": "rate(clickhouse_select_query_total[5m])",
           "legendFormat": "select/s"
         },
         {
-          "expr": "rate(clickhouse_insert_query_count[5m])",
-          "legendFormat": "insert/s"
+          "expr": "rate(clickhouse_query_total[5m]) - rate(clickhouse_select_query_total[5m])",
+          "legendFormat": "insert+other/s"
         }
       ],
       "fieldConfig": {
@@ -106,11 +106,11 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "rate(clickhouse_inserted_rows[5m])",
+          "expr": "rate(clickhouse_inserted_rows_total[5m])",
           "legendFormat": "rows/s"
         },
         {
-          "expr": "rate(clickhouse_inserted_bytes[5m])",
+          "expr": "rate(clickhouse_inserted_bytes_total[5m])",
           "legendFormat": "bytes/s"
         }
       ],
@@ -127,11 +127,11 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "clickhouse_merges_active",
+          "expr": "clickhouse_merge",
           "legendFormat": "active merges"
         },
         {
-          "expr": "rate(clickhouse_merged_rows[5m])",
+          "expr": "rate(clickhouse_merged_rows_total[5m])",
           "legendFormat": "merged rows/s"
         }
       ]

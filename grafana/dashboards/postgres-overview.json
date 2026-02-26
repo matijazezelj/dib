@@ -16,7 +16,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "pg_stat_activity_count{datname=\"app\"}",
+          "expr": "sum(pg_stat_activity_count{datname=\"app\"})",
           "legendFormat": "connections"
         }
       ],
@@ -56,7 +56,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "time() - pg_postmaster_start_time_seconds",
+          "expr": "time() - process_start_time_seconds{job=\"dib-postgres-exporter\"}",
           "legendFormat": "uptime"
         }
       ],
@@ -159,14 +159,14 @@
       ]
     },
     {
-      "title": "Table Sizes (Top 10)",
+      "title": "Database Sizes",
       "type": "bargauge",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "topk(10, pg_stat_user_tables_size_bytes)",
-          "legendFormat": "{{ relname }}"
+          "expr": "pg_database_size_bytes{datname!~\"template.*\"}",
+          "legendFormat": "{{ datname }}"
         }
       ],
       "fieldConfig": {
