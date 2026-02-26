@@ -8,9 +8,6 @@ services:
       TZ: ${TZ:-UTC}
     networks:
       - dib-network
-    depends_on:
-      dib-postgres:
-        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:9187/metrics || exit 1"]
       interval: 15s
@@ -32,9 +29,6 @@ services:
       TZ: ${TZ:-UTC}
     networks:
       - dib-network
-    depends_on:
-      dib-mariadb:
-        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:9104/metrics || exit 1"]
       interval: 15s
@@ -57,9 +51,6 @@ services:
       TZ: ${TZ:-UTC}
     networks:
       - dib-network
-    depends_on:
-      dib-redis:
-        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:9121/metrics || exit 1"]
       interval: 15s
@@ -82,9 +73,6 @@ services:
       TZ: ${TZ:-UTC}
     networks:
       - dib-network
-    depends_on:
-      dib-clickhouse:
-        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:9116/metrics || exit 1"]
       interval: 15s

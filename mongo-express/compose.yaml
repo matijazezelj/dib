@@ -12,9 +12,6 @@ services:
       - "${MONGO_EXPRESS_PORT:-8081}:8081"
     networks:
       - dib-network
-    depends_on:
-      dib-ferretdb:
-        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8081/ || exit 1"]
       interval: 15s
