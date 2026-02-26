@@ -448,6 +448,14 @@ clean: ## Remove stopped containers and unused images
 	@docker image prune -f 2>/dev/null || true
 	@echo "$(GREEN)✓ Cleaned up$(RESET)"
 
+# ==================== OIB Integration ====================
+
+connect-oib: ## Connect DIB to OIB for observability (logs, metrics, dashboards)
+	@OIB_PATH="$(OIB_PATH)" ./integrations/oib/connect.sh
+
+disconnect-oib: ## Disconnect DIB from OIB
+	@OIB_PATH="$(OIB_PATH)" ./integrations/oib/disconnect.sh
+
 .PHONY: help network \
 	install install-postgres install-mariadb install-redis install-clickhouse install-ferretdb install-webuis install-monitoring \
 	start stop restart \
@@ -459,4 +467,5 @@ clean: ## Remove stopped containers and unused images
 	shell-postgres shell-mariadb shell-redis shell-clickhouse \
 	demo backup backup-postgres backup-mariadb backup-redis backup-clickhouse restore migrate \
 	open open-pgadmin open-phpmyadmin open-redisinsight open-mongo-express open-clickhouse-play open-grafana \
-	ps check-ports validate clean
+	ps check-ports validate clean \
+	connect-oib disconnect-oib
