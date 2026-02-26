@@ -63,9 +63,12 @@ jobs:
       - name: Wait for PostgreSQL
         run: |
           for i in $(seq 1 30); do
-            docker exec dib-postgres pg_isready -U postgres && break
+            status=$(docker inspect --format='{{.State.Health.Status}}' dib-postgres 2>/dev/null || echo "waiting")
+            [ "$status" = "healthy" ] && break
+            echo "PostgreSQL status: $status (attempt $i/30)"
             sleep 2
           done
+          [ "$(docker inspect --format='{{.State.Health.Status}}' dib-postgres)" = "healthy" ]
 
       - name: Start MariaDB
         run: make install-mariadb
@@ -73,9 +76,12 @@ jobs:
       - name: Wait for MariaDB
         run: |
           for i in $(seq 1 30); do
-            docker exec dib-mariadb healthcheck.sh --connect 2>/dev/null && break
+            status=$(docker inspect --format='{{.State.Health.Status}}' dib-mariadb 2>/dev/null || echo "waiting")
+            [ "$status" = "healthy" ] && break
+            echo "MariaDB status: $status (attempt $i/30)"
             sleep 2
           done
+          [ "$(docker inspect --format='{{.State.Health.Status}}' dib-mariadb)" = "healthy" ]
 
       - name: Start Redis
         run: make install-redis
@@ -83,9 +89,12 @@ jobs:
       - name: Wait for Redis
         run: |
           for i in $(seq 1 30); do
-            docker exec dib-redis redis-cli -a redis --no-auth-warning PING 2>/dev/null && break
+            status=$(docker inspect --format='{{.State.Health.Status}}' dib-redis 2>/dev/null || echo "waiting")
+            [ "$status" = "healthy" ] && break
+            echo "Redis status: $status (attempt $i/30)"
             sleep 2
           done
+          [ "$(docker inspect --format='{{.State.Health.Status}}' dib-redis)" = "healthy" ]
 
       - name: Verify databases respond
         run: |
