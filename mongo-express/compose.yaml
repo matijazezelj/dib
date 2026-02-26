@@ -1,6 +1,6 @@
 services:
   dib-mongo-express:
-    image: mongo-express/mongo-express:1
+    image: mongo-express:1
     container_name: dib-mongo-express
     restart: unless-stopped
     environment:
@@ -13,7 +13,7 @@ services:
     networks:
       - dib-network
     healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8081/ || exit 1"]
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://admin:admin@127.0.0.1:8081/ || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5

@@ -24,8 +24,11 @@ services:
     image: prom/mysqld-exporter:v0.16.0
     container_name: dib-mysqld-exporter
     restart: unless-stopped
+    command:
+      - "--mysqld.address=dib-mariadb:3306"
+      - "--mysqld.username=root"
     environment:
-      DATA_SOURCE_NAME: "root:${MYSQL_ROOT_PASSWORD:-root}@(dib-mariadb:3306)/"
+      MYSQLD_EXPORTER_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
       TZ: ${TZ:-UTC}
     networks:
       - dib-network
@@ -42,7 +45,7 @@ services:
       - ALL
 
   dib-redis-exporter:
-    image: oliver006/redis_exporter:v1.66.0
+    image: oliver006/redis_exporter:v1.66.0-alpine
     container_name: dib-redis-exporter
     restart: unless-stopped
     environment:
