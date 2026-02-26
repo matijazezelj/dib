@@ -80,6 +80,13 @@ jobs:
       - name: Start Redis
         run: make install-redis
 
+      - name: Wait for Redis
+        run: |
+          for i in $(seq 1 30); do
+            docker exec dib-redis redis-cli -a redis --no-auth-warning PING 2>/dev/null && break
+            sleep 2
+          done
+
       - name: Verify databases respond
         run: |
           docker exec dib-postgres psql -U postgres -c "SELECT 1;"
