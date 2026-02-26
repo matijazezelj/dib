@@ -71,7 +71,7 @@ services:
     container_name: dib-clickhouse-exporter
     restart: unless-stopped
     command:
-      - "-scrape_uri=http://dib-clickhouse:8123/"
+      - "-scrape_uri=http://${CLICKHOUSE_USER:-default}:${CLICKHOUSE_PASSWORD:-clickhouse}@dib-clickhouse:8123/"
     environment:
       TZ: ${TZ:-UTC}
     networks:
