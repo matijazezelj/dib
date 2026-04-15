@@ -55,7 +55,8 @@ redis-clients() {
 redis-keys() {
     local pattern="${1:-*}"
     echo "Counting keys matching: $pattern"
-    local count=$(_redis_cmd EVAL "local count = 0; local cursor = '0'; repeat local result = redis.call('SCAN', cursor, 'MATCH', ARGV[1], 'COUNT', 1000); cursor = result[1]; count = count + #result[2]; until cursor == '0'; return count" 0 "$pattern")
+    local count
+    count=$(_redis_cmd EVAL "local count = 0; local cursor = '0'; repeat local result = redis.call('SCAN', cursor, 'MATCH', ARGV[1], 'COUNT', 1000); cursor = result[1]; count = count + #result[2]; until cursor == '0'; return count" 0 "$pattern")
     echo "Total keys: $count"
 }
 
@@ -70,7 +71,7 @@ redis-big() {
 redis-sample() {
     local count="${1:-10}"
     echo "=== Random $count Keys ==="
-    for i in $(seq 1 "$count"); do
+    for _ in $(seq 1 "$count"); do
         key=$(_redis_cmd RANDOMKEY)
         if [ -n "$key" ]; then
             type=$(_redis_cmd TYPE "$key")
@@ -149,7 +150,7 @@ redis-replication() {
 # Flush database with confirmation
 redis-flush-ask() {
     echo "WARNING: This will delete ALL keys in the current database!"
-    read -p "Type 'yes' to confirm: " confirm
+    read -rp "Type 'yes' to confirm: " confirm
     if [ "$confirm" = "yes" ]; then
         _redis_cmd FLUSHDB
         echo "Database flushed"
@@ -161,7 +162,7 @@ redis-flush-ask() {
 # Flush all databases with confirmation
 redis-flushall-ask() {
     echo "WARNING: This will delete ALL keys in ALL databases!"
-    read -p "Type 'yes-all' to confirm: " confirm
+    read -rp "Type 'yes-all' to confirm: " confirm
     if [ "$confirm" = "yes-all" ]; then
         _redis_cmd FLUSHALL
         echo "All databases flushed"
