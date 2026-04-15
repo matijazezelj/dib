@@ -448,6 +448,86 @@ clean: ## Remove stopped containers and unused images
 	@docker image prune -f 2>/dev/null || true
 	@echo "$(GREEN)✓ Cleaned up$(RESET)"
 
+# ==================== PostgreSQL HA (Patroni) ====================
+
+POSTGRES_HA_COMPOSE := docker compose --env-file $(CURDIR)/.env -f examples/replication/postgres-ha/compose.yaml
+
+install-postgres-ha: network ## Install PostgreSQL HA cluster (Patroni + etcd + HAProxy)
+	@echo "$(CYAN)Installing PostgreSQL HA cluster...$(RESET)"
+	@echo "  This deploys: 3x etcd, 3x Patroni+PostgreSQL, 1x HAProxy"
+	@$(POSTGRES_HA_COMPOSE) up -d
+	@echo ""
+	@echo "$(YELLOW)Waiting for cluster initialization (~30s)...$(RESET)"
+	@sleep 30
+	@echo ""
+	@$(MAKE) --no-print-directory status-postgres-ha
+	@echo ""
+	@echo "$(GREEN)$(BOLD)✓ PostgreSQL HA cluster installed$(RESET)"
+	@echo ""
+	@echo "  $(BOLD)Endpoints:$(RESET)"
+	@echo "    Primary (RW):  localhost:5000"
+	@echo "    Replicas (RO): localhost:5001"
+	@echo "    HAProxy Stats: http://localhost:7000"
+	@echo ""
+	@echo "  $(BOLD)Connect:$(RESET)"
+	@echo "    psql -h localhost -p 5000 -U postgres"
+	@echo ""
+
+start-postgres-ha: ## Start PostgreSQL HA cluster
+	@$(POSTGRES_HA_COMPOSE) up -d
+
+stop-postgres-ha: ## Stop PostgreSQL HA cluster
+	@$(POSTGRES_HA_COMPOSE) down
+
+uninstall-postgres-ha: ## Uninstall PostgreSQL HA cluster and remove volumes
+	@echo "$(RED)This will remove the PostgreSQL HA cluster and all data.$(RESET)"
+	@read -p "Are you sure? [y/N] " confirm && \
+		[ "$$confirm" = "y" ] || [ "$$confirm" = "Y" ] || (echo "Cancelled." && exit 1)
+	@$(POSTGRES_HA_COMPOSE) down -v
+	@echo "$(GREEN)✓ PostgreSQL HA cluster uninstalled$(RESET)"
+
+status-postgres-ha: ## Show PostgreSQL HA cluster status
+	@echo ""
+	@echo "$(BOLD)🐘 PostgreSQL HA Cluster Status$(RESET)"
+	@echo "$(CYAN)─────────────────────────────────────────────────$(RESET)"
+	@docker exec dib-patroni1 patronictl list 2>/dev/null || echo "$(YELLOW)Cluster not ready yet. Wait a moment and try again.$(RESET)"
+	@echo ""
+
+logs-postgres-ha: ## Tail PostgreSQL HA cluster logs
+	@echo "$(CYAN)Tailing Patroni logs (Ctrl+C to stop)...$(RESET)"
+	@docker logs -f dib-patroni1 --tail 50
+
+logs-haproxy: ## Tail HAProxy logs
+	@docker logs -f dib-haproxy --tail 50
+
+shell-postgres-ha: ## Shell into PostgreSQL HA primary via HAProxy
+	@docker exec -it dib-patroni1 psql -h dib-haproxy -p 5000 -U postgres
+
+switchover-postgres-ha: ## Perform a planned switchover to another node
+	@echo "$(CYAN)Initiating switchover...$(RESET)"
+	@docker exec -it dib-patroni1 patronictl switchover --force
+	@echo ""
+	@$(MAKE) --no-print-directory status-postgres-ha
+
+failover-postgres-ha: ## Simulate failover by stopping the current leader
+	@LEADER=$$(docker exec dib-patroni1 patronictl list -f json 2>/dev/null | grep -o '"Member": "[^"]*"' | head -1 | cut -d'"' -f4); \
+	if [ -z "$$LEADER" ]; then \
+		echo "$(RED)Could not determine leader$(RESET)"; \
+		exit 1; \
+	fi; \
+	echo "$(YELLOW)Stopping current leader: dib-$$LEADER$(RESET)"; \
+	docker stop dib-$$LEADER; \
+	echo "$(CYAN)Waiting for failover (~15s)...$(RESET)"; \
+	sleep 15; \
+	$(MAKE) --no-print-directory status-postgres-ha; \
+	echo ""; \
+	echo "$(GREEN)Restart the stopped node with: docker start dib-$$LEADER$(RESET)"
+
+open-haproxy: ## Open HAProxy stats in browser
+	@open "http://localhost:7000" 2>/dev/null || \
+	xdg-open "http://localhost:7000" 2>/dev/null || \
+	echo "Open http://localhost:7000"
+
 # ==================== OIB Integration ====================
 
 connect-oib: ## Connect DIB to OIB for observability (logs, metrics, dashboards)
@@ -468,4 +548,7 @@ disconnect-oib: ## Disconnect DIB from OIB
 	demo backup backup-postgres backup-mariadb backup-redis backup-clickhouse restore migrate \
 	open open-pgadmin open-phpmyadmin open-redisinsight open-mongo-express open-clickhouse-play open-grafana \
 	ps check-ports validate clean \
+	install-postgres-ha start-postgres-ha stop-postgres-ha uninstall-postgres-ha \
+	status-postgres-ha logs-postgres-ha logs-haproxy shell-postgres-ha \
+	switchover-postgres-ha failover-postgres-ha open-haproxy \
 	connect-oib disconnect-oib

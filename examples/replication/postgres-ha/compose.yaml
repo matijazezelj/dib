@@ -1,0 +1,265 @@
+# ==========================================================
+# PostgreSQL High Availability with Patroni + etcd + HAProxy
+# ==========================================================
+# Usage:
+#   cd examples/replication/postgres-ha
+#   docker compose --env-file ../../../.env up -d
+#
+# Endpoints:
+#   - HAProxy primary (read/write): localhost:5000
+#   - HAProxy replicas (read-only): localhost:5001
+#   - HAProxy stats: localhost:7000
+#   - Patroni REST API: localhost:8008/8009/8010
+# ==========================================================
+
+services:
+  # ====================
+  # etcd cluster (3 nodes for HA)
+  # ====================
+  dib-etcd1:
+    image: quay.io/coreos/etcd:v3.5.12
+    container_name: dib-etcd1
+    hostname: dib-etcd1
+    restart: unless-stopped
+    environment:
+      ETCD_NAME: etcd1
+      ETCD_DATA_DIR: /etcd-data
+      ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
+      ETCD_ADVERTISE_CLIENT_URLS: http://dib-etcd1:2379
+      ETCD_LISTEN_PEER_URLS: http://0.0.0.0:2380
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://dib-etcd1:2380
+      ETCD_INITIAL_CLUSTER: etcd1=http://dib-etcd1:2380,etcd2=http://dib-etcd2:2380,etcd3=http://dib-etcd3:2380
+      ETCD_INITIAL_CLUSTER_STATE: new
+      ETCD_INITIAL_CLUSTER_TOKEN: dib-etcd-cluster
+    volumes:
+      - dib-etcd1-data:/etcd-data
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - dib-network
+
+  dib-etcd2:
+    image: quay.io/coreos/etcd:v3.5.12
+    container_name: dib-etcd2
+    hostname: dib-etcd2
+    restart: unless-stopped
+    environment:
+      ETCD_NAME: etcd2
+      ETCD_DATA_DIR: /etcd-data
+      ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
+      ETCD_ADVERTISE_CLIENT_URLS: http://dib-etcd2:2379
+      ETCD_LISTEN_PEER_URLS: http://0.0.0.0:2380
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://dib-etcd2:2380
+      ETCD_INITIAL_CLUSTER: etcd1=http://dib-etcd1:2380,etcd2=http://dib-etcd2:2380,etcd3=http://dib-etcd3:2380
+      ETCD_INITIAL_CLUSTER_STATE: new
+      ETCD_INITIAL_CLUSTER_TOKEN: dib-etcd-cluster
+    volumes:
+      - dib-etcd2-data:/etcd-data
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - dib-network
+
+  dib-etcd3:
+    image: quay.io/coreos/etcd:v3.5.12
+    container_name: dib-etcd3
+    hostname: dib-etcd3
+    restart: unless-stopped
+    environment:
+      ETCD_NAME: etcd3
+      ETCD_DATA_DIR: /etcd-data
+      ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
+      ETCD_ADVERTISE_CLIENT_URLS: http://dib-etcd3:2379
+      ETCD_LISTEN_PEER_URLS: http://0.0.0.0:2380
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://dib-etcd3:2380
+      ETCD_INITIAL_CLUSTER: etcd1=http://dib-etcd1:2380,etcd2=http://dib-etcd2:2380,etcd3=http://dib-etcd3:2380
+      ETCD_INITIAL_CLUSTER_STATE: new
+      ETCD_INITIAL_CLUSTER_TOKEN: dib-etcd-cluster
+    volumes:
+      - dib-etcd3-data:/etcd-data
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - dib-network
+
+  # ====================
+  # Patroni + PostgreSQL nodes (3 nodes)
+  # ====================
+  dib-patroni1:
+    image: ghcr.io/zalando/spilo-16:3.2-p2
+    container_name: dib-patroni1
+    hostname: dib-patroni1
+    restart: unless-stopped
+    environment:
+      SCOPE: dib-postgres-ha
+      PGVERSION: "16"
+      ETCD3_HOSTS: dib-etcd1:2379,dib-etcd2:2379,dib-etcd3:2379
+      PATRONI_NAME: patroni1
+      PATRONI_RESTAPI_LISTEN: 0.0.0.0:8008
+      PATRONI_RESTAPI_CONNECT_ADDRESS: dib-patroni1:8008
+      PATRONI_POSTGRESQL_LISTEN: 0.0.0.0:5432
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: dib-patroni1:5432
+      PATRONI_POSTGRESQL_DATA_DIR: /home/postgres/pgdata/pgroot/data
+      PATRONI_SUPERUSER_USERNAME: ${POSTGRES_USER:-postgres}
+      PATRONI_SUPERUSER_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      PATRONI_REPLICATION_USERNAME: replicator
+      PATRONI_REPLICATION_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      PATRONI_admin_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      PATRONI_admin_OPTIONS: createdb,createrole
+    volumes:
+      - dib-patroni1-data:/home/postgres/pgdata
+      - ../../../scripts/helpers/psqlrc:/home/postgres/.psqlrc:ro
+    ports:
+      - "5432:5432"
+      - "8008:8008"
+    depends_on:
+      dib-etcd1:
+        condition: service_healthy
+      dib-etcd2:
+        condition: service_healthy
+      dib-etcd3:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - dib-network
+
+  dib-patroni2:
+    image: ghcr.io/zalando/spilo-16:3.2-p2
+    container_name: dib-patroni2
+    hostname: dib-patroni2
+    restart: unless-stopped
+    environment:
+      SCOPE: dib-postgres-ha
+      PGVERSION: "16"
+      ETCD3_HOSTS: dib-etcd1:2379,dib-etcd2:2379,dib-etcd3:2379
+      PATRONI_NAME: patroni2
+      PATRONI_RESTAPI_LISTEN: 0.0.0.0:8008
+      PATRONI_RESTAPI_CONNECT_ADDRESS: dib-patroni2:8008
+      PATRONI_POSTGRESQL_LISTEN: 0.0.0.0:5432
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: dib-patroni2:5432
+      PATRONI_POSTGRESQL_DATA_DIR: /home/postgres/pgdata/pgroot/data
+      PATRONI_SUPERUSER_USERNAME: ${POSTGRES_USER:-postgres}
+      PATRONI_SUPERUSER_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      PATRONI_REPLICATION_USERNAME: replicator
+      PATRONI_REPLICATION_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      PATRONI_admin_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      PATRONI_admin_OPTIONS: createdb,createrole
+    volumes:
+      - dib-patroni2-data:/home/postgres/pgdata
+      - ../../../scripts/helpers/psqlrc:/home/postgres/.psqlrc:ro
+    ports:
+      - "5433:5432"
+      - "8009:8008"
+    depends_on:
+      dib-etcd1:
+        condition: service_healthy
+      dib-etcd2:
+        condition: service_healthy
+      dib-etcd3:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - dib-network
+
+  dib-patroni3:
+    image: ghcr.io/zalando/spilo-16:3.2-p2
+    container_name: dib-patroni3
+    hostname: dib-patroni3
+    restart: unless-stopped
+    environment:
+      SCOPE: dib-postgres-ha
+      PGVERSION: "16"
+      ETCD3_HOSTS: dib-etcd1:2379,dib-etcd2:2379,dib-etcd3:2379
+      PATRONI_NAME: patroni3
+      PATRONI_RESTAPI_LISTEN: 0.0.0.0:8008
+      PATRONI_RESTAPI_CONNECT_ADDRESS: dib-patroni3:8008
+      PATRONI_POSTGRESQL_LISTEN: 0.0.0.0:5432
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: dib-patroni3:5432
+      PATRONI_POSTGRESQL_DATA_DIR: /home/postgres/pgdata/pgroot/data
+      PATRONI_SUPERUSER_USERNAME: ${POSTGRES_USER:-postgres}
+      PATRONI_SUPERUSER_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      PATRONI_REPLICATION_USERNAME: replicator
+      PATRONI_REPLICATION_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      PATRONI_admin_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      PATRONI_admin_OPTIONS: createdb,createrole
+    volumes:
+      - dib-patroni3-data:/home/postgres/pgdata
+      - ../../../scripts/helpers/psqlrc:/home/postgres/.psqlrc:ro
+    ports:
+      - "5434:5432"
+      - "8010:8008"
+    depends_on:
+      dib-etcd1:
+        condition: service_healthy
+      dib-etcd2:
+        condition: service_healthy
+      dib-etcd3:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - dib-network
+
+  # ====================
+  # HAProxy - Load balancer
+  # ====================
+  dib-haproxy:
+    image: haproxy:2.9-alpine
+    container_name: dib-haproxy
+    hostname: dib-haproxy
+    restart: unless-stopped
+    ports:
+      - "5000:5000"   # Primary (read/write)
+      - "5001:5001"   # Replicas (read-only)
+      - "7000:7000"   # Stats UI
+    volumes:
+      - ./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    depends_on:
+      - dib-patroni1
+      - dib-patroni2
+      - dib-patroni3
+    healthcheck:
+      test: ["CMD", "haproxy", "-c", "-f", "/usr/local/etc/haproxy/haproxy.cfg"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - dib-network
+
+volumes:
+  dib-etcd1-data:
+    name: dib-etcd1-data
+  dib-etcd2-data:
+    name: dib-etcd2-data
+  dib-etcd3-data:
+    name: dib-etcd3-data
+  dib-patroni1-data:
+    name: dib-patroni1-data
+  dib-patroni2-data:
+    name: dib-patroni2-data
+  dib-patroni3-data:
+    name: dib-patroni3-data
+
+networks:
+  dib-network:
+    external: true

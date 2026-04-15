@@ -217,6 +217,8 @@ dib/
 | [What is DIB?](docs/what-is-dib.md) | Comprehensive overview of the project |
 | [Architecture](docs/architecture.md) | System design and data flow |
 | [Database Guide](docs/databases.md) | Per-database details and comparison |
+| [Replication](docs/replication.md) | PostgreSQL and MariaDB replication setup |
+| [Shell Helpers](docs/helpers.md) | CLI shortcuts for all database engines |
 | [Backup & Restore](docs/backup-restore.md) | Backup procedures and scheduling |
 | [Migration Guide](docs/migration-guide.md) | Schema versioning with golang-migrate |
 | [Adding a Database](docs/adding-a-database.md) | Guide for adding new database engines |

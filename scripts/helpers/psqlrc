@@ -1,0 +1,135 @@
+-- ==========================================================
+-- DIB PostgreSQL Helper Commands (.psqlrc)
+-- ==========================================================
+-- Usage: Run commands with :command_name
+-- Example: :replication or :databases
+--
+-- Install: cp scripts/helpers/psqlrc ~/.psqlrc
+-- Or mount in container as /root/.psqlrc
+-- ==========================================================
+
+-- Nicer output formatting
+\pset null '(null)'
+\pset linestyle unicode
+\pset border 2
+\x auto
+\timing on
+
+-- Prompt showing connection info
+\set PROMPT1 '%n@%/%R%x%# '
+\set PROMPT2 '%R%# '
+
+-- ==========================================================
+-- Database Administration
+-- ==========================================================
+
+-- List all databases with size
+\set databases 'SELECT datname AS database, pg_size_pretty(pg_database_size(datname)) AS size, datconnlimit AS max_conn FROM pg_database WHERE datistemplate = false ORDER BY pg_database_size(datname) DESC;'
+
+-- List all users/roles
+\set users 'SELECT rolname AS role, rolsuper AS superuser, rolcreaterole AS create_role, rolcreatedb AS create_db, rolcanlogin AS can_login, rolconnlimit AS conn_limit FROM pg_roles WHERE rolname !~ ''^pg_'' ORDER BY rolname;'
+
+-- List all schemas
+\set schemas 'SELECT schema_name, schema_owner FROM information_schema.schemata WHERE schema_name NOT IN (''pg_catalog'', ''information_schema'', ''pg_toast'') ORDER BY schema_name;'
+
+-- List all tables with size
+\set tables 'SELECT schemaname AS schema, tablename AS table, pg_size_pretty(pg_total_relation_size(schemaname || ''.'' || tablename)) AS total_size, pg_size_pretty(pg_relation_size(schemaname || ''.'' || tablename)) AS data_size FROM pg_tables WHERE schemaname NOT IN (''pg_catalog'', ''information_schema'') ORDER BY pg_total_relation_size(schemaname || ''.'' || tablename) DESC LIMIT 20;'
+
+-- Show table row counts (fast estimate)
+\set rowcounts 'SELECT schemaname AS schema, relname AS table, n_live_tup AS rows FROM pg_stat_user_tables ORDER BY n_live_tup DESC LIMIT 20;'
+
+-- ==========================================================
+-- Replication Status
+-- ==========================================================
+
+-- Show replication status (run on primary)
+\set replication 'SELECT client_addr, usename, application_name, state, sync_state, sent_lsn, write_lsn, flush_lsn, replay_lsn, pg_size_pretty(pg_wal_lsn_diff(sent_lsn, replay_lsn)) AS lag FROM pg_stat_replication;'
+
+-- Check if this is a replica
+\set is_replica 'SELECT pg_is_in_recovery() AS is_replica;'
+
+-- Show replication lag on replica
+\set lag 'SELECT CASE WHEN pg_is_in_recovery() THEN pg_last_wal_receive_lsn() ELSE NULL END AS receive_lsn, CASE WHEN pg_is_in_recovery() THEN pg_last_wal_replay_lsn() ELSE NULL END AS replay_lsn, CASE WHEN pg_is_in_recovery() THEN pg_last_xact_replay_timestamp() ELSE NULL END AS last_replay_time, CASE WHEN pg_is_in_recovery() THEN EXTRACT(EPOCH FROM (now() - pg_last_xact_replay_timestamp()))::int ELSE 0 END AS lag_seconds;'
+
+-- Show replication slots
+\set slots 'SELECT slot_name, plugin, slot_type, active, restart_lsn, confirmed_flush_lsn FROM pg_replication_slots;'
+
+-- ==========================================================
+-- Connection & Activity
+-- ==========================================================
+
+-- Show active connections
+\set connections 'SELECT pid, usename AS user, application_name AS app, client_addr, state, query_start, LEFT(query, 60) AS query FROM pg_stat_activity WHERE state != ''idle'' AND pid != pg_backend_pid() ORDER BY query_start;'
+
+-- Show all connections by database
+\set conncount 'SELECT datname AS database, count(*) AS connections FROM pg_stat_activity GROUP BY datname ORDER BY connections DESC;'
+
+-- Show connection limits
+\set connlimits 'SELECT datname AS database, datconnlimit AS limit, (SELECT count(*) FROM pg_stat_activity WHERE pg_stat_activity.datname = pg_database.datname) AS current FROM pg_database WHERE datistemplate = false;'
+
+-- Kill idle connections older than 10 minutes
+\set kill_idle 'SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE state = ''idle'' AND query_start < now() - interval ''10 minutes'' AND pid != pg_backend_pid();'
+
+-- Show blocking queries
+\set blocking 'SELECT blocked_locks.pid AS blocked_pid, blocked_activity.usename AS blocked_user, blocking_locks.pid AS blocking_pid, blocking_activity.usename AS blocking_user, blocked_activity.query AS blocked_query, blocking_activity.query AS blocking_query FROM pg_catalog.pg_locks blocked_locks JOIN pg_catalog.pg_stat_activity blocked_activity ON blocked_activity.pid = blocked_locks.pid JOIN pg_catalog.pg_locks blocking_locks ON blocking_locks.locktype = blocked_locks.locktype AND blocking_locks.relation = blocked_locks.relation AND blocking_locks.pid != blocked_locks.pid JOIN pg_catalog.pg_stat_activity blocking_activity ON blocking_activity.pid = blocking_locks.pid WHERE NOT blocked_locks.granted;'
+
+-- ==========================================================
+-- Performance
+-- ==========================================================
+
+-- Show slow queries (from pg_stat_statements if available)
+\set slow_queries 'SELECT LEFT(query, 80) AS query, calls, round(total_exec_time::numeric, 2) AS total_ms, round(mean_exec_time::numeric, 2) AS avg_ms, rows FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 10;'
+
+-- Show table statistics (seq scans vs index scans)
+\set table_stats 'SELECT schemaname AS schema, relname AS table, seq_scan, seq_tup_read, idx_scan, idx_tup_fetch, n_tup_ins AS inserts, n_tup_upd AS updates, n_tup_del AS deletes FROM pg_stat_user_tables ORDER BY seq_scan DESC LIMIT 20;'
+
+-- Show index usage
+\set index_usage 'SELECT schemaname AS schema, tablename AS table, indexname AS index, idx_scan AS scans, pg_size_pretty(pg_relation_size(indexrelid)) AS size FROM pg_stat_user_indexes ORDER BY idx_scan DESC LIMIT 20;'
+
+-- Show unused indexes (0 scans)
+\set unused_indexes 'SELECT schemaname AS schema, tablename AS table, indexname AS index, pg_size_pretty(pg_relation_size(indexrelid)) AS size FROM pg_stat_user_indexes WHERE idx_scan = 0 ORDER BY pg_relation_size(indexrelid) DESC;'
+
+-- Cache hit ratio
+\set cache_hit 'SELECT sum(heap_blks_hit) / NULLIF(sum(heap_blks_hit) + sum(heap_blks_read), 0) * 100 AS heap_cache_hit_ratio, sum(idx_blks_hit) / NULLIF(sum(idx_blks_hit) + sum(idx_blks_read), 0) * 100 AS index_cache_hit_ratio FROM pg_statio_user_tables;'
+
+-- ==========================================================
+-- Disk & WAL
+-- ==========================================================
+
+-- Show database sizes
+\set db_sizes 'SELECT datname AS database, pg_size_pretty(pg_database_size(datname)) AS size FROM pg_database WHERE datistemplate = false ORDER BY pg_database_size(datname) DESC;'
+
+-- Show tablespace usage
+\set tablespaces 'SELECT spcname AS tablespace, pg_size_pretty(pg_tablespace_size(spcname)) AS size FROM pg_tablespace ORDER BY pg_tablespace_size(spcname) DESC;'
+
+-- WAL status
+\set wal 'SELECT pg_current_wal_lsn() AS current_lsn, pg_walfile_name(pg_current_wal_lsn()) AS current_wal_file, pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), ''0/0'')) AS total_wal_generated;'
+
+-- ==========================================================
+-- Locks
+-- ==========================================================
+
+-- Show all locks
+\set locks 'SELECT pid, usename, pg_blocking_pids(pid) AS blocked_by, LEFT(query, 50) AS query FROM pg_stat_activity WHERE cardinality(pg_blocking_pids(pid)) > 0;'
+
+-- Show lock types
+\set lock_types 'SELECT locktype, mode, count(*) FROM pg_locks GROUP BY locktype, mode ORDER BY count(*) DESC;'
+
+-- ==========================================================
+-- System Info
+-- ==========================================================
+
+-- Show PostgreSQL version and uptime
+\set version 'SELECT version(), pg_postmaster_start_time() AS started, now() - pg_postmaster_start_time() AS uptime;'
+
+-- Show key settings
+\set settings 'SELECT name, setting, unit, short_desc FROM pg_settings WHERE name IN (''max_connections'', ''shared_buffers'', ''effective_cache_size'', ''work_mem'', ''maintenance_work_mem'', ''wal_level'', ''max_wal_senders'', ''max_replication_slots'', ''hot_standby'', ''synchronous_commit'') ORDER BY name;'
+
+-- ==========================================================
+-- Help
+-- ==========================================================
+
+\set help '\\echo ''DIB PostgreSQL Helper Commands:\\n  :databases      - List databases with sizes\\n  :users          - List users/roles\\n  :tables         - List tables with sizes\\n  :replication    - Show replication status (primary)\\n  :is_replica     - Check if this is a replica\\n  :lag            - Show replication lag (replica)\\n  :connections    - Show active connections\\n  :blocking       - Show blocking queries\\n  :slow_queries   - Show slow queries (requires pg_stat_statements)\\n  :cache_hit      - Show cache hit ratios\\n  :locks          - Show blocked queries\\n  :version        - Show version and uptime\\n  :settings       - Show key configuration\\n  :help           - Show this help'''
+
+-- Show help on startup
+\echo 'DIB PostgreSQL Helper - Type :help for available commands'

@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<!-- ==========================================================
+     DIB ClickHouse Client Configuration
+     ==========================================================
+     Usage: mkdir -p ~/.clickhouse-client && cp scripts/helpers/clickhouse-client.xml ~/.clickhouse-client/config.xml
+     ========================================================== -->
+<config>
+    <!-- Output formatting -->
+    <format>PrettyCompact</format>
+    
+    <!-- Show progress bar for long queries -->
+    <progress>true</progress>
+    
+    <!-- Enable colored output -->
+    <color>true</color>
+    
+    <!-- Allow multi-line queries (paste friendly) -->
+    <multiline>true</multiline>
+    
+    <!-- Load suggestions for auto-complete -->
+    <load_suggestions>true</load_suggestions>
+    
+    <!-- Max rows to display (0 = unlimited) -->
+    <max_rows_to_display>1000</max_rows_to_display>
+    
+    <!-- Connection settings -->
+    <connections_credentials>
+        <connection>
+            <name>dib-local</name>
+            <hostname>localhost</hostname>
+            <port>9000</port>
+            <user>default</user>
+            <password>clickhouse</password>
+            <database>default</database>
+        </connection>
+    </connections_credentials>
+    
+    <!-- Query history -->
+    <history_file>~/.clickhouse-client-history</history_file>
+    <history_max_entries>100000</history_max_entries>
+    
+    <!-- Timeouts -->
+    <connect_timeout>10</connect_timeout>
+    <receive_timeout>300</receive_timeout>
+    <send_timeout>300</send_timeout>
+</config>
