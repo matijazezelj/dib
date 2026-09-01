@@ -9,7 +9,7 @@ services:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
       TZ: ${TZ:-UTC}
     ports:
-      - "${PHPMYADMIN_PORT:-8080}:80"
+      - "${BIND_ADDR:-127.0.0.1}:${PHPMYADMIN_PORT:-8080}:80"
     networks:
       - dib-network
     healthcheck:

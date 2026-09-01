@@ -35,18 +35,22 @@ install: network ## Install all stacks (databases + WebUIs + monitoring)
 		echo "$(YELLOW)! No .env file found. Creating from .env.example...$(RESET)"; \
 		cp .env.example .env; \
 	fi
-	@# Auto-generate Grafana password if needed
-	@if grep -q 'GRAFANA_ADMIN_PASSWORD=CHANGE_ME\|GRAFANA_ADMIN_PASSWORD=$$' .env 2>/dev/null; then \
-		NEW_PASS=$$(openssl rand -base64 18 | tr -d '/+=' | head -c 24); \
-		if [ "$$(uname)" = "Darwin" ]; then \
-			sed -i '' "s|GRAFANA_ADMIN_PASSWORD=.*|GRAFANA_ADMIN_PASSWORD=$$NEW_PASS|" .env; \
-		else \
-			sed -i "s|GRAFANA_ADMIN_PASSWORD=.*|GRAFANA_ADMIN_PASSWORD=$$NEW_PASS|" .env; \
+	@# Auto-generate admin passwords for anything still on the placeholder.
+	@# The database admin consoles need this as much as Grafana: they reach
+	@# every database in the stack, so a known default is a way in.
+	@for var in GRAFANA_ADMIN_PASSWORD PGADMIN_DEFAULT_PASSWORD ME_BASICAUTH_PASSWORD; do \
+		if grep -qE "^$$var=(CHANGE_ME)?$$" .env 2>/dev/null; then \
+			NEW_PASS=$$(openssl rand -base64 18 | tr -d '/+=' | head -c 24); \
+			if [ "$$(uname)" = "Darwin" ]; then \
+				sed -i '' "s|^$$var=.*|$$var=$$NEW_PASS|" .env; \
+			else \
+				sed -i "s|^$$var=.*|$$var=$$NEW_PASS|" .env; \
+			fi; \
+			echo "$(GREEN)✓ Generated $$var$(RESET)"; \
+			echo "  Password: $$NEW_PASS"; \
 		fi; \
-		echo "$(GREEN)✓ Generated Grafana admin password$(RESET)"; \
-		echo "  Password: $$NEW_PASS"; \
-		echo "  (saved in .env)"; \
-	fi
+	done
+	@echo "  (saved in .env)"
 	@$(MAKE) --no-print-directory install-postgres
 	@$(MAKE) --no-print-directory install-mariadb
 	@$(MAKE) --no-print-directory install-redis

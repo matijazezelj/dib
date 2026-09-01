@@ -9,7 +9,7 @@ services:
       ME_CONFIG_BASICAUTH_PASSWORD: ${ME_BASICAUTH_PASSWORD:-admin}
       TZ: ${TZ:-UTC}
     ports:
-      - "${MONGO_EXPRESS_PORT:-8081}:8081"
+      - "${BIND_ADDR:-127.0.0.1}:${MONGO_EXPRESS_PORT:-8081}:8081"
     networks:
       - dib-network
     healthcheck:

@@ -6,7 +6,7 @@ services:
     environment:
       TZ: ${TZ:-UTC}
     ports:
-      - "${REDISINSIGHT_PORT:-5540}:5540"
+      - "${BIND_ADDR:-127.0.0.1}:${REDISINSIGHT_PORT:-5540}:5540"
     volumes:
       - dib-redisinsight-data:/data
     networks:
