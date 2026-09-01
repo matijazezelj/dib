@@ -11,7 +11,7 @@ services:
       GF_SERVER_ROOT_URL: "http://localhost:${GRAFANA_PORT:-3002}"
       TZ: ${TZ:-UTC}
     ports:
-      - "${GRAFANA_BIND:-0.0.0.0}:${GRAFANA_PORT:-3002}:3000"
+      - "${GRAFANA_BIND:-${BIND_ADDR:-127.0.0.1}}:${GRAFANA_PORT:-3002}:3000"
     volumes:
       - dib-grafana-data:/var/lib/grafana
       - ./provisioning:/etc/grafana/provisioning:ro

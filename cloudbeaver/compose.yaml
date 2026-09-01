@@ -6,7 +6,7 @@ services:
     environment:
       TZ: ${TZ:-UTC}
     ports:
-      - "${CLOUDBEAVER_PORT:-8978}:8978"
+      - "${BIND_ADDR:-127.0.0.1}:${CLOUDBEAVER_PORT:-8978}:8978"
     volumes:
       - dib-cloudbeaver-data:/opt/cloudbeaver/workspace
     networks:

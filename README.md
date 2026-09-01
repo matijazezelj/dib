@@ -141,11 +141,29 @@ Replace `postgres` with `mariadb`, `redis`, `clickhouse`, or `ferretdb`.
 | MariaDB | `root` | `root` |
 | Redis | — | `redis` |
 | ClickHouse | `default` | `clickhouse` |
-| pgAdmin | `admin@local.dev` | `admin` |
+| pgAdmin | `admin@local.dev` | *(auto-generated on install)* |
 | Grafana | `admin` | *(auto-generated on install)* |
-| Mongo Express | `admin` | `admin` |
+| Mongo Express | `admin` | *(auto-generated on install)* |
+
+The three admin consoles print their generated password during `make install`
+and store it in `.env`. The database passwords above are still fixed defaults.
 
 > ⚠️ Change all default passwords before any non-local use. See [SECURITY.md](SECURITY.md).
+
+### Network exposure
+
+Every published port binds to `127.0.0.1` by default, databases and admin
+consoles alike. Set `BIND_ADDR` in `.env` to expose the stack deliberately —
+and change the database passwords above first, since the consoles reach every
+database in the stack:
+
+```bash
+BIND_ADDR=0.0.0.0     # all interfaces
+BIND_ADDR=192.168.1.5 # one interface
+```
+
+`GRAFANA_BIND` overrides `BIND_ADDR` for Grafana alone; leave it blank to
+follow `BIND_ADDR`.
 
 ## Configuration
 
